@@ -20,10 +20,14 @@ SITES = {
         "niche": "software médico, sistemas PACS-RIS, teleradiología e imagen médica digital en México",
         "language": "es",
         "keywords_seed": [
-            "PACS México", "sistema PACS hospital", "teleradiología",
+            # Sin «PACS México», «VIRA PACS» ni «teleradiología 24/7»: son las keywords de
+            # /pacs-teleradiologia/ (plan «PACS México» del 7-nov) y /servicio-teleradiologia/.
+            # Un post con esas keywords compite con la página que vende (13-nov se intentó
+            # «Teleradiología 24/7: ROI…» contra «Servicio de Teleradiología 24/7»).
+            "sistema PACS hospital", "teleradiología",
             "RIS radiología", "imágenes médicas digitales",
             "DICOM viewer", "radiología digital", "software médico hospital",
-            "gestión de estudios radiológicos", "VIRA PACS", "teleradiología 24/7",
+            "gestión de estudios radiológicos",
             # Sin HIS ni expediente clínico: Raditech dejó de vender HIS el 6-ago-2026.
             "radiología a distancia", "interoperabilidad HL7 FHIR",
             "inteligencia artificial radiología", "workstation radiología",

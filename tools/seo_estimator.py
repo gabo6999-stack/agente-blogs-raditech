@@ -11,6 +11,7 @@ Title Readability + Content Readability). No coinciden al decimal con el panel.
 import re
 
 from tools.html_tools import analyze, normalize_text, word_count
+from tools.keyword_align import _slug_de
 
 POWER_WORDS = set("""
 free best top guide complete ultimate proven essential simple easy fast quick new
@@ -52,7 +53,7 @@ def estimate(blog_data: dict, site_url: str = "") -> dict:
     t("keywordInMetaDescription", "La keyword esta en la meta description",
       nkw and nkw in normalize_text(desc), 6)
     t("keywordInPermalink", "La keyword esta en el slug",
-      nkw and nkw.replace(" ", "-") in slug.lower(), 6)
+      nkw and _slug_de(nkw) in slug.lower(), 6)
     first_10 = " ".join(plain.split()[:max(1, words // 10)])
     t("keywordIn10Percent", "La keyword aparece en el primer 10% del texto",
       nkw and nkw in first_10, 6)

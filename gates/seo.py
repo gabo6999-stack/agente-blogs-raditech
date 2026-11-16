@@ -46,8 +46,14 @@ def g04_clean_slug(slug: str, title: str = "", wp_returned_slug: str = None) -> 
     """
     out = []
     s = (wp_returned_slug or slug or "").strip("/")
+    propuesto = (slug or "").strip("/")
 
-    numbered = re.search(r"-(\d+)$", s)
+    # Solo WordPress sabe si hay colision: el sufijo cuenta cuando el slug devuelto es
+    # el propuesto MAS «-N». Antes bastaba con que terminara en número, y
+    # 'teleradiologia-24-7' (de «24/7») se rechazó como colisión sin existir (13-nov).
+    numbered = None
+    if wp_returned_slug and propuesto and wp_returned_slug.strip("/") != propuesto:
+        numbered = re.fullmatch(re.escape(propuesto) + r"-(\d+)", s)
     out.append(GateResult(
         "G04a", "Slug sin sufijo numerico de colision",
         passed=not numbered,

@@ -35,7 +35,9 @@ def _slug_de(kw_normalizada: str) -> str:
     """El slug es ASCII ('mazatlan'); la keyword puede traer tilde ('mazatlán').
     Rank Math compara contra la keyword sin acentos, así que aquí también."""
     sin = unicodedata.normalize("NFKD", kw_normalizada).encode("ascii", "ignore").decode("ascii")
-    return sin.replace(" ", "-")
+    # Todo lo que no es letra o número pasa a guion, igual que el slug: con 'teleradiología 24/7'
+    # se buscaba 'teleradiologia-24/7' y el slug real es 'teleradiologia-24-7' (raditech 13-nov).
+    return re.sub(r"[^a-z0-9]+", "-", sin.lower()).strip("-")
 
 
 def _cuenta(texto_normalizado: str, kw_normalizada: str) -> int:
