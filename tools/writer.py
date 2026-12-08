@@ -2,9 +2,35 @@ import re
 import json
 import anthropic
 from json_repair import repair_json
-from config import ANTHROPIC_API_KEY, SITES
+from config import ANTHROPIC_API_KEY, CLAUDE_MODEL, SITES
 from prompts.system import get_system_prompt
 from tools.faq_schema import rebuild_faq_jsonld
+
+# Sonnet 5.5 piensa por defecto (adaptive) y ese pensamiento cuenta contra max_tokens.
+# Con 20000, como en Sonnet 4.5, un artículo largo podía cortarse a medias y abortar.
+# Por encima de ~21000 el SDK exige streaming, de ahí _llamar().
+MAX_TOKENS = 32000
+
+
+def _llamar(client, **kwargs):
+    """messages.create por streaming; devuelve el mensaje completo, igual que create."""
+    with client.messages.stream(**kwargs) as stream:
+        return stream.get_final_message()
+
+
+def _texto(bloques) -> str:
+    """Junta solo los bloques de texto: la respuesta puede traer bloques `thinking`
+    (vacíos por defecto) y, con web_search, los avisos entre búsquedas también
+    llegan como `thinking`. Leer por tipo, nunca por posición."""
+    return "".join(b.text for b in bloques if getattr(b, "type", "") == "text")
+
+
+def _revisar_negativa(response, que: str):
+    """Una negativa llega como HTTP 200 con stop_reason «refusal» y sin texto útil."""
+    if response.stop_reason == "refusal":
+        raise RuntimeError(
+            f"[Writer] El modelo se negó a responder ({que}); "
+            f"detalle: {getattr(response, 'stop_details', None)}. NO se publica nada.")
 
 
 def _faq_script_en_content(site: dict) -> bool:
@@ -131,9 +157,10 @@ Responde únicamente con el JSON corregido."""
 
     print(f"[Writer] Editando post con instrucción: {instruction}")
 
-    response = client.messages.create(
-        model="claude-sonnet-4-5",
-        max_tokens=20000,
+    response = _llamar(
+        client,
+        model=CLAUDE_MODEL,
+        max_tokens=MAX_TOKENS,
         system=system_prompt,
         messages=[{"role": "user", "content": user_message}]
     )
@@ -144,10 +171,11 @@ Responde únicamente con el JSON corregido."""
     if response.stop_reason == "max_tokens":
         raise RuntimeError(
             "[Writer] La respuesta de Claude se cortó por límite de tokens "
-            "(max_tokens=20000) editando el post. NO se publica contenido truncado."
+            f"(max_tokens={MAX_TOKENS}) editando el post. NO se publica contenido truncado."
         )
+    _revisar_negativa(response, "editando el post")
 
-    full_text = "".join(block.text for block in response.content if hasattr(block, "text"))
+    full_text = _texto(response.content)
 
     try:
         blog_data = _parse_json(full_text)
@@ -256,9 +284,10 @@ Responde solo con el JSON corregido."""
 
     print(f"[Writer] Iterando el artículo (Rank Math dio {score_actual})")
     try:
-        response = client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=20000,
+        response = _llamar(
+            client,
+            model=CLAUDE_MODEL,
+            max_tokens=MAX_TOKENS,
             system=system_prompt,
             messages=[{"role": "user", "content": user_message}],
         )
@@ -267,8 +296,9 @@ Responde solo con el JSON corregido."""
         # silencio. Tratarlo como fallo de la iteracion (ya cae en el except
         # de abajo, que devuelve None y el caller conserva la version buena).
         if response.stop_reason == "max_tokens":
-            raise RuntimeError("la respuesta se cortó por límite de tokens (max_tokens=20000)")
-        full_text = "".join(b.text for b in response.content if hasattr(b, "text"))
+            raise RuntimeError(f"la respuesta se cortó por límite de tokens (max_tokens={MAX_TOKENS})")
+        _revisar_negativa(response, "iterando el artículo")
+        full_text = _texto(response.content)
         mejor = _parse_json(full_text)
         if mejor.get("content"):
             mejor["content"] = _conservar_enlaces_externos(
@@ -309,9 +339,10 @@ Responde únicamente con el JSON solicitado."""
 
     messages = [{"role": "user", "content": user_message}]
 
-    response = client.messages.create(
-        model="claude-sonnet-4-5",
-        max_tokens=20000,
+    response = _llamar(
+        client,
+        model=CLAUDE_MODEL,
+        max_tokens=MAX_TOKENS,
         system=system_prompt,
         tools=[{"type": "web_search_20250305", "name": "web_search"}],
         messages=messages
@@ -339,9 +370,10 @@ Responde únicamente con el JSON solicitado."""
             } for block in response.content if block.type == "tool_use"]
             messages.append({"role": "user", "content": tool_results})
 
-        response = client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=20000,
+        response = _llamar(
+            client,
+            model=CLAUDE_MODEL,
+            max_tokens=MAX_TOKENS,
             system=system_prompt,
             tools=[{"type": "web_search_20250305", "name": "web_search"}],
             messages=messages
@@ -358,8 +390,9 @@ Responde únicamente con el JSON solicitado."""
     if response.stop_reason == "max_tokens":
         raise RuntimeError(
             f"[Writer] La respuesta de Claude se cortó por límite de tokens "
-            f"(max_tokens=20000) generando '{topic}'. NO se publica contenido truncado."
+            f"(max_tokens={MAX_TOKENS}) generando '{topic}'. NO se publica contenido truncado."
         )
+    _revisar_negativa(response, f"generando '{topic}'")
     if response.stop_reason != "end_turn":
         raise RuntimeError(
             f"[Writer] La respuesta terminó con stop_reason={response.stop_reason!r} "
@@ -372,7 +405,7 @@ Responde únicamente con el JSON solicitado."""
         if m["role"] == "assistant":
             bloques.extend(m["content"])
     bloques.extend(response.content)
-    full_text = "".join(block.text for block in bloques if getattr(block, "type", "") == "text")
+    full_text = _texto(bloques)
 
     try:
         blog_data = _parse_json(full_text)

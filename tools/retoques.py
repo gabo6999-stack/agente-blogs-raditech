@@ -9,17 +9,22 @@ import re
 
 import anthropic
 
-from config import ANTHROPIC_API_KEY, SITES
+from config import ANTHROPIC_API_KEY, CLAUDE_MODEL, SITES
 from tools.html_tools import normalize_text
 
-MODEL = "claude-sonnet-4-5"
+MODEL = CLAUDE_MODEL
 DESC_MIN, DESC_MAX = 150, 160
 MIN_EXTERNOS = 2
 _ENLACE = re.compile(r'<a\s[^>]*href="(https?://[^"]+)"[^>]*>.*?</a>', re.I | re.S)
 
 
 def _texto(resp) -> str:
-    return "".join(b.text for b in resp.content if hasattr(b, "text")).strip()
+    """Solo los bloques de texto. Sonnet 5.5 piensa por defecto y la respuesta puede
+    empezar con bloques `thinking`; una negativa (stop_reason «refusal») no trae texto
+    utilizable, así que se trata como respuesta vacía y el retoque reintenta."""
+    if resp.stop_reason == "refusal":
+        return ""
+    return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
 
 
 def _recortar(desc: str) -> str:
@@ -42,7 +47,7 @@ def ajustar_descripcion(site_key: str, blog_data: dict, intentos: int = 6) -> bo
     for _ in range(intentos):
         pista = "alargala" if len(desc) < DESC_MIN else "acortala"
         resp = client.messages.create(
-            model=MODEL, max_tokens=300,
+            model=MODEL, max_tokens=4000,  # el pensamiento también cuenta contra max_tokens
             messages=[{"role": "user", "content":
                 f"Meta description actual ({len(desc)} caracteres): {desc!r}\n"
                 f"Reescribela en {idioma} con entre {DESC_MIN} y {DESC_MAX} caracteres EXACTOS (apunta a 155; cuenta los caracteres antes de responder) "
@@ -107,7 +112,7 @@ def completar_externos(site_key: str, blog_data: dict, site_url: str) -> bool:
         if len(actuales) >= MIN_EXTERNOS:
             return True
         resp = client.messages.create(
-            model=MODEL, max_tokens=1500,
+            model=MODEL, max_tokens=8000,  # pensamiento + búsquedas + la línea final
             tools=[{"type": "web_search_20250305", "name": "web_search", "max_uses": 3}],
             messages=[{"role": "user", "content":
                 f"Tema del articulo: {blog_data.get('title', '')!r}. "

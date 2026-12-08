@@ -380,4 +380,8 @@ SITES = {
 }
 
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+# Un solo lugar para el modelo. claude-sonnet-4-5 se retiró el 30-nov-2026 y la API
+# empezó a responder 404 «model not found»: los tres sitios dejaron de publicar desde
+# el 4-dic. Se puede cambiar sin tocar código con la variable CLAUDE_MODEL en Railway.
+CLAUDE_MODEL = os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5"
 UNSPLASH_ACCESS_KEY = os.getenv("UNSPLASH_ACCESS_KEY")
