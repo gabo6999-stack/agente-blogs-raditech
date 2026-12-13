@@ -361,6 +361,20 @@ def run_guarded_pipeline(site_key: str, topic: str = None, *, dry_run: bool = Fa
                 rep.add(g1)
                 break
             mejor["content"], _ = sanitize(mejor.get("content", ""), mejor.get("title", ""))
+            # La versión iterada es texto NUEVO: sus enlaces no pasaron por G09.
+            # Se verifican otra vez; si ya no cumple, se conserva la versión
+            # anterior (la que sí pasó G09) y el post se queda en borrador.
+            res9, corregido9, diag9 = g09_internal_links(
+                mejor["content"], site_url, _service_pages(site_key))
+            if not all(r.passed or not r.blocking for r in res9):
+                print("  la versión iterada no pasa G09: "
+                      + "; ".join(f"{r.gate}: {r.reason}" for r in res9 if not (r.passed or not r.blocking))
+                      + " — se conserva la anterior")
+                rep.add(g1)
+                break
+            if diag9["arreglos"]:
+                print(f"  G09 sobre la versión iterada: {diag9['arreglos']}")
+            mejor["content"] = corregido9
             blog_data.update(mejor)
             update_draft(site_key, post["id"], blog_data)
 
