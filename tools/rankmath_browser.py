@@ -112,6 +112,21 @@ def _parece_app_password(pw: str) -> bool:
     return len(partes) == 6 and all(len(p) == 4 for p in partes)
 
 
+def _sesion_iniciada(url: str, cookies: list) -> bool:
+    """¿Entró el login? Se decide por la cookie de sesión, no por la URL.
+
+    Cada 6 meses WordPress manda al administrador, justo después de entrar, a
+    `wp-login.php?action=confirm_admin_email` («¿Este correo sigue siendo
+    correcto?»). La sesión YA está iniciada, pero la URL sigue diciendo
+    wp-login.php. Mirar solo la URL lo tomaba por contraseña rechazada: así se
+    frenó raditech el 11-dic-2026 con el borrador #1224, cuando la verificación
+    del correo había vencido el 6-dic.
+    """
+    if any(str(c.get("name", "")).startswith("wordpress_logged_in") for c in cookies or []):
+        return True
+    return "wp-login.php" not in (url or "")
+
+
 def _playwright():
     try:
         from playwright.sync_api import sync_playwright
@@ -164,10 +179,15 @@ def read_score(site_key: str, post_id: int, headless: bool = True) -> dict:
             page.fill("#user_pass", password)
             page.click("#wp-submit")
             page.wait_for_load_state("networkidle", timeout=NAV_TIMEOUT_MS)
-            if "wp-login.php" in page.url:
+            if not _sesion_iniciada(page.url, ctx.cookies()):
                 return {"score": None, "screenshot": None, "metodo": "browser",
                         "error": f"login rechazado para {user}: wp-login.php exige la contraseña "
                                  f"real de la cuenta, no la contraseña de aplicacion"}
+            if "action=confirm_admin_email" in page.url:
+                # No se confirma nada en nombre del dueño: solo se sigue al editor,
+                # que ya abre porque la sesión está iniciada.
+                print(f"  [rankmath] {site_key}: WordPress pide confirmar el correo de "
+                      f"administrador en wp-admin; se sigue al editor sin contestar")
 
             # 2. Abrir el post en el editor de bloques
             page.goto(f"{base}/wp-admin/post.php?post={post_id}&action=edit",
