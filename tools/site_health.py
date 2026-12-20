@@ -55,8 +55,22 @@ def check(site_key: str, extra_paths: list = None) -> dict:
             "detalle": resultados}
 
 
+def _img_con_archivo(html: str, media_url: str) -> bool:
+    """True si algun <img> de la pagina carga ese archivo, en cualquier tamaño.
+
+    No todos los temas ponen las clases de WordPress: raditech pinta la portada con
+    un modulo propio (<figure class="rt-post-portada">) y la comprobacion 2b daba NO
+    en todos sus posts. Solo cuenta un <img>: og:image o un enlace no son la foto."""
+    import re
+    base = re.sub(r"(-scaled)?\.[a-z0-9]+$", "", (media_url or "").split("/")[-1], flags=re.I)
+    if not base:
+        return False
+    patron = re.compile(r"/" + re.escape(base) + r"(-\d+x\d+|-scaled)?\.[a-z0-9]+", re.I)
+    return any(patron.search(tag) for tag in re.findall(r"<img\b[^>]*>", html, re.I))
+
+
 def verify_published(site_key: str, post: dict, content_enviado: str,
-                     media_id: int = None) -> dict:
+                     media_id: int = None, media_url: str = "") -> dict:
     """Verificacion posterior a la publicacion. Devuelve un dict de checks con la
     respuesta literal de cada peticion."""
     import re
@@ -93,7 +107,8 @@ def verify_published(site_key: str, post: dict, content_enviado: str,
     }
     if media_id:
         media_ok = bool(re.search(r'class="[^"]*wp-post-image', html)) or \
-            bool(re.search(rf"wp-image-{media_id}\b", html))
+            bool(re.search(rf"wp-image-{media_id}\b", html)) or \
+            _img_con_archivo(html, media_url)
         checks["2b_imagen_destacada_visible"] = {"ok": media_ok, "media_id": media_id}
 
     orphan = analyze(html)["orphan_li"]

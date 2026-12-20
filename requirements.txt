@@ -1,6 +1,7 @@
 anthropic>=2.18,<3
 json-repair>=0.30.0
 requests>=2.31.0
+pillow>=10.0
 python-dotenv>=1.0.0
 schedule>=1.2.0
 pytrends>=4.9.2

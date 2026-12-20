@@ -38,8 +38,8 @@ from tools.html_tools import sanitize
 from tools.images import (build_alt_text, download_image, get_unsplash_image,
                           upload_bytes_to_wordpress)
 from tools.wordpress import (create_draft, get_media_info, get_wp_headers,
-                             list_categories, promote_to_publish, published_dates,
-                             set_media_alt, trash_post, update_draft)
+                             list_categories, listar_portadas, promote_to_publish,
+                             published_dates, set_media_alt, trash_post, update_draft)
 
 MAX_ITERACIONES_SCORE = 3
 
@@ -243,6 +243,14 @@ def run_guarded_pipeline(site_key: str, topic: str = None, *, dry_run: bool = Fa
         # ── 2. Imagen ────────────────────────────────────────────────────────
         print("\n[2] Imagen destacada")
         media_id, image_bytes = None, None
+        # Las fotos de posts publicados a mano no pasan por `register`: se leen de
+        # WordPress para que el agente no las vuelva a elegir.
+        try:
+            n = image_registry.sincronizar(site_key, listar_portadas(site_key))
+            if n:
+                print(f"  {n} portada(s) de WordPress agregadas al registro")
+        except Exception as e:
+            print(f"  AVISO: no se pudieron leer las portadas de WordPress: {e}")
         reg = image_registry.load(site_key)
         ya_usadas = set(reg.get("by_unsplash_id", {}).keys())
         # Búsquedas en orden: la del redactor, la misma recortada a 2 palabras y la de
@@ -257,7 +265,7 @@ def run_guarded_pipeline(site_key: str, topic: str = None, *, dry_run: bool = Fa
 
         img = None
         for query in consultas:
-            for intento_img in range(3):
+            for intento_img in range(6):    # 2 llamadas por intento; cuota de Unsplash: 50 por hora
                 img = get_unsplash_image(query, skip_ids=ya_usadas)
                 if not img:
                     break
@@ -406,7 +414,8 @@ def run_guarded_pipeline(site_key: str, topic: str = None, *, dry_run: bool = Fa
 
         # ── Verificación posterior ───────────────────────────────────────────
         print("\n[post] Verificación posterior a la publicación")
-        postcheck = site_health.verify_published(site_key, post, blog_data["content"], media_id)
+        postcheck = site_health.verify_published(site_key, post, blog_data["content"], media_id,
+                                                 media_url=media_info.get("source_url", ""))
         for k, v in postcheck.items():
             if isinstance(v, dict):
                 print(f"  {'OK ' if v.get('ok') else 'NO '} {k}")

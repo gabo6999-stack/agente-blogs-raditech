@@ -407,6 +407,39 @@ def fetch_posts_for_index(site_key: str) -> list[dict]:
     return out
 
 
+def listar_portadas(site_key: str) -> list[dict]:
+    """Imagen destacada de cada post (publicados y borradores), de la más nueva a la
+    más vieja: [{'post_id', 'media_id', 'url'}]. Un borrador ya ocupa su foto."""
+    wp_url, headers = get_wp_headers(site_key)
+    por_media, page = {}, 1
+    estados = "publish,draft,future,pending,private"
+    while True:
+        r = requests.get(f"{wp_url}/wp-json/wp/v2/posts", headers=headers,
+                         params={"per_page": 100, "page": page, "status": estados,
+                                 "_fields": "id,featured_media"}, timeout=45)
+        if r.status_code != 200 and page == 1 and estados != "publish":
+            estados = "publish"        # usuario sin permiso para ver borradores
+            continue
+        if r.status_code != 200:
+            break
+        batch = r.json()
+        for p in batch:
+            if p.get("featured_media"):
+                por_media.setdefault(p["featured_media"], p["id"])
+        if len(batch) < 100:
+            break
+        page += 1
+
+    ids, urls = list(por_media), {}
+    for i in range(0, len(ids), 100):
+        r = requests.get(f"{wp_url}/wp-json/wp/v2/media", headers=headers,
+                         params={"per_page": 100, "include": ",".join(map(str, ids[i:i + 100])),
+                                 "_fields": "id,source_url"}, timeout=45)
+        if r.status_code == 200:
+            urls.update({m["id"]: m.get("source_url", "") for m in r.json()})
+    return [{"post_id": por_media[m], "media_id": m, "url": urls[m]} for m in ids if urls.get(m)]
+
+
 def published_dates(site_key: str) -> list[str]:
     """Fechas date_gmt de los posts PUBLICADOS. Fuente de verdad para el ritmo de
     publicación: se lee de WordPress, no de un log local que se pierde al redeplegar."""
