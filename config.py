@@ -33,7 +33,9 @@ SITES = {
             "inteligencia artificial radiología", "workstation radiología",
             "monitor médico diagnóstico", "seguridad informática salud",
         ],
-        "publish_days": ["monday", "tuesday", "thursday", "friday"],
+        # Un artículo por semana (22-dic-2026). En producción manda schedule_config.json del
+        # volumen, que se cambia con POST /schedule; esto solo aplica si ese archivo se pierde.
+        "publish_days": ["friday"],
         "publish_time": "09:00",
         "post_length": 1800,
         "unsplash_fallback": "hospital radiology technology medical imaging",

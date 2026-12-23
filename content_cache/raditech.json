@@ -1,0 +1,39 @@
+{
+  "site": "raditech",
+  "generated": "2026-12-22",
+  "source": "manual (Antonio); sin volumen medido: DataForSEO sin saldo",
+  "blog_queue": [
+    {
+      "order": 1,
+      "topic": "cuánto tiempo se conservan las radiografías"
+    },
+    {
+      "order": 2,
+      "topic": "migración de PACS"
+    },
+    {
+      "order": 3,
+      "topic": "DICOM worklist"
+    },
+    {
+      "order": 4,
+      "topic": "reporte radiológico estructurado"
+    },
+    {
+      "order": 5,
+      "topic": "cuánto espacio ocupa un estudio DICOM"
+    },
+    {
+      "order": 6,
+      "topic": "anonimizar estudios DICOM"
+    },
+    {
+      "order": 7,
+      "topic": "tiempo de entrega de reportes radiológicos"
+    },
+    {
+      "order": 8,
+      "topic": "TI-RADS"
+    }
+  ]
+}
